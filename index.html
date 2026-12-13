@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090910">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tunify">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Tunify</title>
+<style>
+:root{color-scheme:dark;--bg:#090910;--panel:#151522;--muted:#9898ad;--purple:#9b6cff;--cyan:#45e0d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#282044 0,transparent 35%),var(--bg);color:#fff;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(105px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 22px}.brand{font-size:27px;font-weight:800;letter-spacing:-1px}.brand span{color:var(--cyan)}.sub{color:var(--muted);font-size:13px;margin-top:3px}
+h2{font-size:20px;margin:22px 0 12px}.hero{background:linear-gradient(130deg,#38265f,#172d40);border:1px solid #ffffff18;border-radius:22px;padding:20px;margin-bottom:22px}.hero small{color:#d8caff}.hero h1{font-size:26px;margin:9px 0}.hero p{color:#d4d0e3;margin:0 0 16px}.btn{border:0;border-radius:14px;padding:12px 16px;background:linear-gradient(100deg,var(--purple),#6e64e9);color:white;font-weight:700;font-size:14px}.btn.secondary{background:#242438;border:1px solid #ffffff1c}.toolbar{display:flex;gap:9px;flex-wrap:wrap}.list{display:grid;gap:9px}.track{display:flex;align-items:center;gap:12px;background:#151522;border:1px solid #ffffff0b;padding:10px;border-radius:15px}.cover{width:49px;height:49px;border-radius:11px;background:linear-gradient(135deg,#6040a8,#1b9a9b);display:grid;place-items:center;font-size:20px;flex-shrink:0}.trackmain{min-width:0;flex:1}.trackname{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.artist{font-size:12px;color:var(--muted);margin-top:4px}.play{border:0;background:#29283d;color:white;border-radius:50%;width:38px;height:38px;font-size:16px}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;background:#151522;border-radius:16px}.search{width:100%;padding:13px 15px;border-radius:14px;border:1px solid #ffffff20;background:#151522;color:white;font-size:15px;margin-bottom:12px}
+.player{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#211d32ee;backdrop-filter:blur(20px);border:1px solid #ffffff20;border-radius:18px;padding:11px 13px;box-shadow:0 8px 40px #0008}.playerrow{display:flex;align-items:center;gap:10px}.player .cover{width:42px;height:42px}.playerinfo{min-width:0;flex:1}.playerinfo strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.playerinfo span{font-size:11px;color:var(--muted)}.controls{display:flex;gap:8px;align-items:center}.controls button{border:0;color:white;background:transparent;font-size:18px;padding:5px}.progress{height:3px;background:#ffffff25;margin-top:9px;border-radius:4px;overflow:hidden}.bar{height:100%;width:0;background:var(--cyan)}.hidden{display:none}footer{color:#77768c;text-align:center;font-size:11px;margin:25px 0}
+</style>
+</head>
+<body>
+<header><div><div class="brand">tuni<span>fy</span></div><div class="sub">Twoja muzyka. Twój rytm.</div></div><div style="font-size:23px">♫</div></header>
+<section class="hero"><small>WITAJ W TUNIFY</small><h1>Twoja muzyka,<br>na Twoich zasadach.</h1><p>Dodaj utwory z iPhone’a i zbuduj własną bibliotekę.</p><div class="toolbar"><button class="btn" id="addBtn">＋ Dodaj muzykę</button><button class="btn secondary" id="installHelp">Jak dodać do ekranu?</button></div><input id="files" type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.aac,.aiff" multiple class="hidden"></section>
+<h2>Twoja biblioteka</h2><input id="search" class="search" placeholder="Szukaj utworu…"><div id="tracks" class="list"><div class="empty">Twoja biblioteka jest jeszcze pusta.<br>Dodaj pierwsze pliki muzyczne.</div></div>
+<footer>Tunify · Wersja 0.1 · Pliki pozostają na tym urządzeniu</footer>
+<div class="player hidden" id="player"><div class="playerrow"><div class="cover">♫</div><div class="playerinfo"><strong id="nowTitle">—</strong><span>Twoja biblioteka</span></div><div class="controls"><button id="prev">◀</button><button id="toggle">▶</button><button id="next">▶|</button></div></div><div class="progress"><div class="bar" id="bar"></div></div></div>
+<audio id="audio"></audio>
+<script>
+const $=id=>document.getElementById(id);let songs=[],current=-1,db;
+const req=indexedDB.open('tunify-library',1);
+req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id',autoIncrement:true});
+req.onsuccess=async()=>{db=req.result;const tx=db.transaction('songs','readonly');const all=tx.objectStore('songs').getAll();all.onsuccess=()=>{songs=all.result;render();}};
+function save(file){return new Promise(resolve=>{const tx=db.transaction('songs','readwrite');tx.objectStore('songs').add({name:file.name,blob:file,type:file.type});tx.oncomplete=resolve;});}
+$('addBtn').onclick=()=>$('files').click();
+$('files').onchange=async e=>{if(!db){alert('Biblioteka jeszcze się ładuje. Spróbuj za chwilę.');return}for(const f of e.target.files){await save(f)}const tx=db.transaction('songs','readonly');const r=tx.objectStore('songs').getAll();r.onsuccess=()=>{songs=r.result;render()};e.target.value=''};
+function title(s){return s.name.replace(/\.[^.]+$/,'').replace(/[_-]/g,' ')}
+function render(){const q=$('search').value.toLowerCase();const root=$('tracks');root.innerHTML='';const shown=songs.filter(s=>title(s).toLowerCase().includes(q));if(!shown.length){root.innerHTML='<div class="empty">Brak pasujących utworów.</div>';return}shown.forEach(s=>{const i=songs.indexOf(s),el=document.createElement('div');el.className='track';el.innerHTML='<div class="cover">♫</div><div class="trackmain"><div class="trackname"></div><div class="artist">Lokalny plik audio</div></div><button class="play">▶</button>';el.querySelector('.trackname').textContent=title(s);el.querySelector('button').onclick=()=>play(i);root.append(el)})}
+function play(i){if(i<0||i>=songs.length)return;current=i;const s=songs[i];$('audio').src=URL.createObjectURL(s.blob);$('nowTitle').textContent=title(s);$('player').classList.remove('hidden');$('audio').play().catch(()=>{});$('toggle').textContent='Ⅱ'}
+$('toggle').onclick=()=>{if($('audio').paused){$('audio').play();$('toggle').textContent='Ⅱ'}else{$('audio').pause();$('toggle').textContent='▶'}};
+$('prev').onclick=()=>play(Math.max(0,current-1));$('next').onclick=()=>play(Math.min(songs.length-1,current+1));
+$('audio').ontimeupdate=()=>{$('bar').style.width=($('audio').duration?100*$('audio').currentTime/$('audio').duration:0)+'%'};
+$('audio').onended=()=>{if(current<songs.length-1)play(current+1);else $('toggle').textContent='▶'};
+$('search').oninput=render;
+$('installHelp').onclick=()=>alert('W Safari stuknij Udostępnij, a następnie „Dodaj do ekranu początkowego”. Najpierw otwórz Tunify z bezpiecznego adresu HTTPS.');
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
